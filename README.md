@@ -3,7 +3,7 @@
 LLM_RobotArm turns a Chinese natural-language instruction, such as "arrange the yellow blocks into the letter L", into a verified pick-and-place program for a Universal Robots UR3e arm. It was built as a capstone project (專題) by a team of four since May 2026 until now, in the laboratory setting of one workbench with one arm, one camera and a handful of yellow blocks. The people who use it are the team itself; there are no external users and no deployment.
 
 Calling a language model is not the hard part. The model returns fluent text for any instruction, and fluent text is not a trajectory. Three things took the work.
-[Technical report (PDF)](Stephanie_Lin_Agentic AI-Driven Autonomous Robot_Technical_Report.pdf)
+([Stephanie_Lin_Agentic AI-Driven Autonomous Robot_Technical_Report.pdf](https://github.com/stephanieyenyu/Agentic-AI-Driven-Autonomous-Robot-Motion-Planning-for-3D-Pattern-Buildup/blob/main/Stephanie_Lin_Agentic%20AI-Driven%20Autonomous%20Robot_Technical_Report.pdf))
 
 **Deciding where the model stops and code starts.** A planner that writes every pose can attempt any task and fails on reach limits and collisions; a planner that only fills in a fixed template never fails that way but can only do what the template anticipated. The project builds the same system three times, at three levels of constraint, so the choice can be examined instead of assumed.
 
