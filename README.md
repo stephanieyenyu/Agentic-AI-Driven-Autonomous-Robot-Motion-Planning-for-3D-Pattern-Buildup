@@ -1,4 +1,4 @@
-# LLM_RobotArm — Comparing Three Levels of Planner Constraint for Natural-Language Control of a UR3e Arm
+# Agentic AI-Driven Autonomous Robot Motion Planning for 3D Pattern Buildup
 
 LLM_RobotArm turns a Chinese natural-language instruction, such as "arrange the yellow blocks into the letter L", into a verified pick-and-place program for a Universal Robots UR3e arm. It was built as a capstone project (專題) by a team of four since May 2026 until now, in the laboratory setting of one workbench with one arm, one camera and a handful of yellow blocks. The people who use it are the team itself; there are no external users and no deployment.
 
@@ -38,7 +38,7 @@ This repository contains the three variants, their shared verification flow, the
 
 **Refuses to move the arm until a simulation has said yes.** A flat figure passes when a top-down render of the simulated blocks overlaps the expected cells by strictly more than 90% and a separate model call, shown the simulated view, answers PASS. That call uses the same model as the planner, with its own system prompt; the 100% variant asks up to three times and takes the majority, stopping once two agree. A stacked figure is run through URSim while Isaac Sim follows with physics, and must also pass checks on lift, position, layer height, tilt, knocked neighbours, stability, fingertip contact with the table, arm self-collision and completeness of the URSim data. Any failure leaves the real arm where it was.
 
-**Treats a failed attempt differently in each variant.** The reflective self-correction variant allows up to ten attempts. After each failure the model writes a summary and provisional rules that are carried into the next system prompt; its first reflection line is either `CONTINUE` or `GIVE_UP`. The 0% variant makes every attempt independent, with no reflection and no attempt limit. The 100% variant runs once per instruction and stops at the first failed check. In the 0% and reflective self-correction variants an arm failure part-way through ends the task.
+**Treats a failed attempt differently in each variant.** The reflective self-correction variant allows up to ten attempts. After each failure the model writes a summary and provisional rules that are carried into the next system prompt; its first reflection line is either `CONTINUE` or `GIVE_UP`. The 0% variant makes every attempt independent, with no reflection and no attempt limit in the code; in the 2D experiment each run was limited to 60 minutes. The 100% variant allows up to ten attempts per instruction in the 2D experiment. In the 0% and reflective self-correction variants an arm failure part-way through ends the task.
 
 **Writes down every attempt in two of the three variants.** The 0% and reflective self-correction variants give each task a folder with the prompts sent, the model text, the translated plan, scenes, images, token usage and a `result.json`, and update a `metrics.json`. The 100% variant writes no result or metrics file, only per-command folders of simulation images, so no success rate can be computed from it. This record is the reason the negative results in this document can be stated exactly.
 
@@ -108,7 +108,8 @@ The work was done by a team of four. The repository does not record who was resp
 | Overlap pass threshold | strictly above 90% | Test parameter (read from code) |
 | Alignment tolerance for 3D overlap | 5 mm | Test parameter (read from code) |
 | Maximum attempts, reflective self-correction variant | 10 | Test parameter (read from code) |
-| Maximum attempts, 0% variant | unlimited | Test parameter (read from code) |
+| Maximum attempts, 0% variant | unlimited in the code; 60 minutes per run in the 2D experiment | Test parameter (read from code); team experiment report |
+| Maximum attempts, 100% variant, 2D experiment | 10 | Team experiment report; not read from code |
 | Isaac Sim landing offset | about 2 mm | Reported in a code comment; raw data not stored |
 | Overlap of a correct placement, unaligned | about 85% | Reported in the protocol; raw data not stored |
 | Gripper opening | 3.5 cm | Reported in code and protocol (measured 2026-09-30); raw data not stored |
@@ -209,7 +210,7 @@ Each of the 26 letters was run three times with each variant, 78 runs per varian
 | Successful runs | 78 of 78 | 76 of 78 | 1 of 78 |
 | Mean time of a successful run | 16.37 min | 18.03 min | 42 min (one run) |
 
-The difference between the rule-based and reflective self-correction variants is not significant (p = 0.5); both differ significantly from the zero-constraint variant (p < 0.001). Of the 77 zero-constraint failures, all of which reached the 60-minute limit, 38 failed the arm path check, 33 had a source or target outside the workspace, and 6 returned invalid JSON. The reflective self-correction variant logged 99 error events over its 78 runs: 44 infeasible target positions, 37 failed arm poses, 11 translation failures and 7 wrong arrangements. Error events are not failed runs. In 3D, the rule-based and reflective self-correction variants each stacked the letters L and U in 6 of 6 runs, and the zero-constraint variant did not succeed.
+All 78 runs of each variant ran on the physical UR3e arm. A run counts as a success only if the arm completes the target letter within the retry limit, which is 10 attempts for the reflective self-correction and rule-based variants and 60 minutes for the zero-constraint variant. All three variants use the same model (gpt-5), the same letter tasks and this success criterion. A paired sign test over the 26 letters, with the three runs of each letter combined and a Holm correction, found no significant difference between the rule-based and reflective self-correction variants (p = 0.5), and both differ significantly from the zero-constraint variant (p < 0.001). The first result does not show that the two are equivalent. Of the 77 zero-constraint failures, all of which reached the 60-minute limit, 38 failed the arm path check, 33 had a source or target outside the workspace, and 6 returned invalid JSON. The reflective self-correction variant logged 99 error events over its 78 runs: 44 infeasible target positions, 37 failed arm poses, 11 translation failures and 7 wrong arrangements. Error events are not failed runs. In 3D, the rule-based and reflective self-correction variants each stacked the letters L and U in 6 of 6 runs, and the zero-constraint variant did not succeed.
 
 ### Run folders in this repository
 
@@ -241,7 +242,7 @@ Two negative points deserve emphasis. First, every real-arm task with a result w
 
 **Construct validity: the success label is a model's opinion about an image.** A trial counts as passing when an overlap score and a PASS from a model call agree. That call is the same model as the planner, in a separate call with its own system prompt, so it is independent in context and not in model. The score measures agreement with a bitmap that a model also drew, so a wrong target figure passes if the plan reproduces it. No human rated either call, and the percentage labels for the variants do not correspond to a measured quantity.
 
-**Internal validity: the variants differ in several mechanisms at once.** The 0% and reflective self-correction variants also differ in attempt limit, reflection, whether the figure must match the plan, the planning output format and who solves the arm's inverse kinematics. The 100% variant differs again in its router, its code-computed layout and its lack of any retry. A difference in outcome could not be assigned to any one of them.
+**Internal validity: the reflective variant received three things at once.** The three variants differ in the level of human constraint, which is the experiment's variable. The zero-constraint variant has no human-specified planning constraints, and the arm's own limits remain. The reflective self-correction variant is given a limited working area, start and end points, and failure feedback that it reflects on between attempts. The rule-based variant is given coordinates by code. Because the reflective variant received the area, the endpoints and the feedback together, its gain over the zero-constraint variant cannot be attributed to the feedback alone. The retry limits also differ, 10 attempts for the reflective and rule-based variants and 60 minutes for the zero-constraint variant.
 
 **Instrumentation: the failure classes are coarse and one variant records none.** A UR protective stop during a planned descent is recorded as `infrastructure_error`, which removes it from the success rate. The 100% variant writes no result file, so its outcomes exist only as console output. The reflection texts are model-written and can attribute a cause the system never reported. The recorded runs come from code snapshots that differ from the final code in prompts, translator and verification flow.
 
@@ -255,7 +256,7 @@ Two negative points deserve emphasis. First, every real-arm task with a result w
 
 **When is a model's verdict on a simulated image good enough to gate a real arm?** The PASS decision and the target figure both come from models, and the protocol states they are not calibrated against humans. The run folders in this repository cannot answer this because they hold no verdicts paired with physical outcomes. What is needed is blind human labels of the simulated images and a count of agreement, then the same images set against what the arm actually did, and a judge that is a different model from the planner.
 
-**Which constraint explains a difference between the variants?** The 0%, reflective self-correction and 100% variants differ in several mechanisms together, so a comparison could not say whether reflection, the cell-for-cell match, the deterministic adapter, the model-solved TCP poses or the code-computed layout produced a result. The records cannot support a single-factor claim because they come from one variant and one era. A usable design would change one mechanism at a time on identical starting tables and the same task list, with the 100% variant writing the same result files as the others.
+**Which constraint explains a difference between the variants?** The reflective self-correction variant received a limited working area, start and end points, and failure feedback together, so a comparison cannot say which of them produced its gain over the zero-constraint variant, or whether the feedback alone would have been enough. The records in this repository cannot support a single-factor claim because they come from one variant and one era. A usable design would change one mechanism at a time on identical starting tables and the same task list, with the 100% variant writing the same result files as the others.
 
 **How far does simulated success carry to the real arm?** The flat-figure simulation has no controller and no physics, the stacked-figure simulation lands about 2 mm off, and the 3.5 cm gripper opening leaves 10 mm of total clearance around a 25 mm cube. Conclusions are bounded by one arm, one gripper and two block types, and by the absence of a post-execution check. The aim would be to measure the rate at which a simulated pass is followed by a physical failure, per variant.
 
@@ -281,9 +282,9 @@ Two negative points deserve emphasis. First, every real-arm task with a result w
 │       ├── architecture.svg           Rendered pipeline figure
 │       ├── demo.gif                   2D run, letter Q
 │       └── demo-3d.gif                3D run, voxel U
-├── 0-zero-constraint/                 Model supplies TCP poses; independent attempts, no limit
+├── 0-zero-constraint/                 Model supplies TCP poses; independent attempts, no attempt limit in the code
 ├── 50-partial-constraint/             Model writes text; adapter translates; up to 10 attempts with reflection
-├── 100-rule-based/                    Router and code compute coordinates; model orders functions; one run
+├── 100-rule-based/                    Router and code compute coordinates; model orders functions; 10 attempts in the 2D experiment
 └── (inside each variant)
     ├── csharp_server/                 Planner, validators, simulation checks, perception server
     ├── unity_project/                 Scene, UI, kinematic preview, joint-target executor, arm models
